@@ -78,7 +78,7 @@ struct Shelf:View {
             case "B&W": return r.mono
             case "Created": return r.group=="My recipe"
             case "Imported": return r.group=="Imported"
-            case "Gemini": return r.group=="Gemini"
+            case "Gemini","ChatGPT","Claude": return r.group==filter
             case "Needs review": return !Plan(r).issues.isEmpty
             case "USB candidates": return Plan(r).issues.isEmpty
             default: return true
@@ -117,7 +117,7 @@ struct Shelf:View {
                     }.padding(13).background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:14))
                     ScrollView(.horizontal,showsIndicators:false) {
                         HStack {
-                            ForEach((personal ? ["All","Favorites","Created","Imported","Gemini"] : ["All","Color","B&W","Favorites"]) + ["USB candidates","Needs review"],id:\.self) { label in
+                            ForEach((personal ? ["All","Favorites","Created","Imported"] + RecipeChat.allCases.map(\.rawValue) : ["All","Color","B&W","Favorites"]) + ["USB candidates","Needs review"],id:\.self) { label in
                                 Button(label){filter=label}.font(.subheadline.weight(.medium)).padding(.horizontal,15).padding(.vertical,9)
                                     .background(filter==label ? ink : ink.opacity(0.065),in:Capsule()).foregroundStyle(filter==label ? paper : ink)
                             }

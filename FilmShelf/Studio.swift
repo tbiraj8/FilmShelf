@@ -84,6 +84,7 @@ struct Studio:View {
     @State private var output:GeneratedRecipe?
     @State private var failure=""
     @State private var copied=false
+    @State private var chat:RecipeChat = .gemini
     @State private var job:Task<Void,Never>?
     @State private var requestID=UUID()
     @State private var paste=false
@@ -102,24 +103,27 @@ struct Studio:View {
     private var busy:Bool {job != nil}
     private var handoffDescription:String {
         if description.isEmpty,photo != nil {
-            return "Use the image I attach in Gemini. Transcribe the visible recipe, or approximate the look of the photo. Explain any uncertain settings in notes."
+            return "Use the image I attach in this chat. Transcribe the visible recipe, or approximate the look of the photo. Explain any uncertain settings in notes."
         }
         return description
     }
-    private func copyPrompt(open:Bool) {
+    private func copyPrompt(open destination:RecipeChat? = nil) {
         UIPasteboard.general.setItems([["public.utf8-plain-text":Gemini.prompt(handoffDescription)]],
                                       options:[.localOnly:true,.expirationDate:Date().addingTimeInterval(600)])
         copied=true
         typing=false
-        if open {
+        failure=""
+        if let destination {
+            chat=destination
+            output=nil
             paste=true
-            openURL(URL(string:"https://gemini.google.com/app")!) { accepted in
-                if !accepted {failure="Prompt copied. Open your Gemini app and paste it there."}
+            openURL(destination.url) { accepted in
+                if !accepted {failure="Prompt copied. Open \(destination.rawValue) and paste it there."}
             }
         }
     }
     private func preview(_ value:String) {
-        do {output=try Gemini.draft(value);failure="";paste=false}
+        do {output=try Gemini.draft(value,source:chat);failure="";paste=false}
         catch {output=nil;failure=error.localizedDescription}
     }
     var body:some View {
@@ -140,16 +144,20 @@ struct Studio:View {
                             Button(sendsImage ? "Generate with image" : "Generate with Gemini",systemImage:"sparkles") {
                                 if sendsImage {confirmUpload=true} else {generate()}
                             }.disabled(loadingPhoto || (description.isEmpty && !sendsImage) || description.count>2000)
-                        } else {
-                            Button("Copy & open Gemini",systemImage:"arrow.up.right.square") { copyPrompt(open:true) }
-                                .disabled(handoffDescription.isEmpty || description.count>2000 || loadingPhoto)
                         }
                     } header: {Text("Fujifilm X100VI")} footer:{
                         if description.count>2000 {Text("Keep the description under 2,000 characters.").foregroundStyle(accent)}
                         else if configured {Text(sendsImage ? "Google will receive the image and description after you confirm. API charges may apply." : "Generate sends this description and the recipe format to Google. API charges may apply.")}
-                        else if photo != nil {Text("Only the prompt is copied. Attach the image in Gemini yourself, or use recognized text below.")}
-                        else {Text("Use your Google account in Gemini. Paste the copied prompt there, then copy its JSON reply and return here.")}
                     }
+                    Section {
+                        ForEach(RecipeChat.allCases,id:\.self) { destination in
+                            Button("Copy & open \(destination.rawValue)",systemImage:"arrow.up.right.square") {
+                                copyPrompt(open:destination)
+                            }
+                        }
+                    } header:{Text("Use your chat app")} footer:{
+                        Text(photo == nil ? "Paste the prompt in your chat, then bring its JSON reply back here." : "Only text is copied. Attach the photo yourself in the chat, then bring its JSON reply back here.")
+                    }.disabled(busy || handoffDescription.isEmpty || description.count>2000 || loadingPhoto)
                     PhotoInput(photo:$photo,loading:$loadingPhoto,includeImage:$includeImage,configured:configured){text in
                         brief=text
                         reader.scrollTo("description",anchor:.top)
@@ -174,16 +182,16 @@ struct Studio:View {
                     }
                     Section {
                         Button(copied ? "Prompt copied" : "Copy prompt",systemImage:"doc.on.doc"){
-                            copyPrompt(open:false)
+                            copyPrompt()
                         }.disabled(handoffDescription.isEmpty || description.count>2000)
                         HStack {
-                            Text("Gemini reply")
+                            Text("\(chat.rawValue) reply")
                             Spacer()
                             PasteButton(payloadType:String.self) { replies in
                                 if let value=replies.first {preview(value)}
-                            }.accessibilityLabel("Paste and preview Gemini reply")
+                            }.accessibilityLabel("Paste and preview \(chat.rawValue) reply")
                         }
-                        DisclosureGroup("Paste Gemini JSON",isExpanded:$paste) {
+                        DisclosureGroup("Paste \(chat.rawValue) JSON",isExpanded:$paste) {
                             TextField("Paste one recipe object",text:$json,axis:.vertical)
                                 .lineLimit(3...6).autocorrectionDisabled().textInputAutocapitalization(.never)
                                 .accessibilityIdentifier("studio.json")
@@ -193,10 +201,10 @@ struct Studio:View {
                                    let sample=try? String(contentsOf:url,encoding:.utf8){json=sample}
                             }
                         }
-                    } header:{Text("With the Gemini app")} footer:{Text("Paste checks the copied reply on this iPhone. You can also expand the text field to edit JSON before previewing.")}
+                    } header:{Text("Review a reply")} footer:{Text("Paste checks the copied reply on this iPhone. You can also expand the text field to edit JSON before previewing.")}
                     .disabled(busy)
                     if !brief.isEmpty || !json.isEmpty || output != nil || photo != nil {
-                        Button("Clear draft"){brief="";json="";output=nil;failure="";paste=false;photo=nil;includeImage=false}.disabled(busy || loadingPhoto)
+                        Button("Clear draft"){brief="";json="";output=nil;failure="";paste=false;photo=nil;includeImage=false;chat = .gemini;copied=false}.disabled(busy || loadingPhoto)
                     }
                 }
                 .scrollDismissesKeyboard(.interactively).scrollContentBackground(.hidden).background(paper)

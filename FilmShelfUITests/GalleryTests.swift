@@ -56,8 +56,10 @@ final class GalleryTests: XCTestCase {
         let tab=app.tabBars.buttons["Gemini"]
         XCTAssertTrue(tab.waitForExistence(timeout:10))
         tab.tap()
+        for name in ["ChatGPT", "Claude"] { XCTAssertFalse(app.buttons["Copy & open \(name)"].isEnabled) }
         app.buttons["Golden hour"].tap()
-        XCTAssertTrue(app.buttons["Copy & open Gemini"].isEnabled)
+        for name in ["Gemini","ChatGPT","Claude"] { XCTAssertTrue(app.buttons["Copy & open \(name)"].isEnabled) }
+        if !app.buttons["Paste Gemini JSON"].isHittable { app.swipeUp() }
         XCTAssertTrue(app.buttons["Copy prompt"].isEnabled)
         app.buttons["Paste Gemini JSON"].tap()
         app.swipeUp()
@@ -77,7 +79,9 @@ final class GalleryTests: XCTestCase {
         tab.tap()
         XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout:5))
         XCTAssertTrue(app.buttons["Paste image"].exists)
+        if !app.buttons["Test screenshot"].isHittable { app.swipeUp() }
         app.buttons["Test screenshot"].tap()
+        if !app.buttons["Review detected settings"].isHittable { app.swipeUp() }
         let review=app.buttons["Review detected settings"]
         XCTAssertTrue(review.waitForExistence(timeout:20))
         review.tap()

@@ -1,5 +1,17 @@
 import Foundation
 
+enum RecipeChat: String, CaseIterable {
+    case gemini = "Gemini", chatGPT = "ChatGPT", claude = "Claude"
+
+    var url: URL {
+        switch self {
+        case .gemini: return URL(string: "https://gemini.google.com/app")!
+        case .chatGPT: return URL(string: "https://chatgpt.com/")!
+        case .claude: return URL(string: "https://claude.ai/new")!
+        }
+    }
+}
+
 struct GeneratedRecipe {
     let recipe: Recipe
     let json: String
@@ -71,7 +83,7 @@ enum Gemini {
         return request
     }
 
-    static func draft(_ raw:String, requireComplete:Bool=false) throws -> GeneratedRecipe {
+    static func draft(_ raw:String, requireComplete:Bool=false, source:RecipeChat = .gemini) throws -> GeneratedRecipe {
         var text=raw.trimmingCharacters(in:.whitespacesAndNewlines)
         guard text.utf8.count<=64_000 else {throw TransferError("Paste just one recipe under 64 KB.")}
         if text.hasPrefix("\u{60}\u{60}\u{60}"),text.hasSuffix("\u{60}\u{60}\u{60}") {
@@ -86,7 +98,7 @@ enum Gemini {
         guard var recipe=try Exchange.parse(text)?.first else { throw TransferError("The reply doesn’t contain a recipe.") }
         let plan=Plan(recipe)
         if let issue=plan.issues.first {throw TransferError(issue)}
-        recipe.group="Gemini"
+        recipe.group=source.rawValue
         let json=try JSONSerialization.data(withJSONObject:obj,options:[.prettyPrinted,.sortedKeys,.withoutEscapingSlashes])
         return GeneratedRecipe(recipe:recipe,json:String(decoding:json,as:UTF8.self),defaults:missing)
     }

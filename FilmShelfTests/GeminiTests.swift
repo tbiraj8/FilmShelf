@@ -2,6 +2,16 @@ import XCTest
 @testable import FilmShelf
 
 final class GeminiTests: XCTestCase {
+    func testChatLinksKeepPromptsLocalAndAttributeReplies() throws {
+        for (chat,host) in [(RecipeChat.chatGPT,"chatgpt.com"),(.claude,"claude.ai"),(.gemini,"gemini.google.com")] {
+            XCTAssertEqual(chat.url.scheme, "https")
+            XCTAssertEqual(chat.url.host,host)
+            XCTAssertNil(chat.url.query)
+            let result = try Gemini.draft(#"{"name":"Rain","filmSimulation":"Provia"}"#,source:chat)
+            XCTAssertEqual(result.recipe.group,chat.rawValue)
+        }
+    }
+
     func testPastedDraftListsDefaultsButAPIRequiresCompleteSettings() throws {
         let fence = String(repeating: "\u{60}", count: 3)
         let json = #"{"name":"Snow","filmSimulation":"Acros","wbBlue":-2}"#
