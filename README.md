@@ -30,11 +30,11 @@ Alternatively, choose **Code → Download ZIP** on GitHub, unzip it and open **F
 
 1. Click the blue **FilmShelf** project in the navigator. Under **Targets**, choose **FilmShelf → Signing & Capabilities**.
 2. Enable **Automatically manage signing**. Choose your team, usually **Your Name (Personal Team)**.
-3. Change **Bundle Identifier** to a unique value, such as `com.yourhandle.filmshelf`. Replace `yourhandle` with your own identifier. Keep this value for future installs.
+3. Change **Bundle Identifier** to a unique value, such as `com.yourhandle.filmshelf`. Replace `yourhandle` with your own identifier. Select the **FilmShelfWidget** target, choose the same team and set its bundle ID to your app ID followed by `.widget`, for example `com.yourhandle.filmshelf.widget`. Keep these values for future installs.
 4. Confirm that your iPhone is the selected destination and press **⌘R**. Let Xcode finish preparing the phone, building and installing the app.
 5. When FilmShelf opens, try **My shelf → New recipe**. Give it a name, tap **Save** and reopen it. You can now disconnect your iPhone and launch FilmShelf from the Home Screen.
 
-**For contributors** — To keep signing changes out of the shared Xcode project, you can set both values locally before editing Signing & Capabilities. Run `cp -n Local.xcconfig.example Local.xcconfig` in the project folder. Replace both placeholders in `Local.xcconfig` with your unique bundle ID and Apple team ID. Git ignores that file. Keep your signing certificates and keys private.
+**For contributors** — To keep signing changes out of the shared Xcode project, you can set both values locally before editing Signing & Capabilities. Run `cp -n Local.xcconfig.example Local.xcconfig` in the project folder. Replace both placeholders in `Local.xcconfig` with your unique bundle ID and Apple team ID. The widget inherits the bundle ID with a `.widget` suffix. Git ignores that file. Keep your signing certificates and keys private.
 
 ### Troubleshooting and updates
 
@@ -54,13 +54,38 @@ To update a Git clone, run `git pull --ff-only` from the project folder and buil
 3. Use the Library filters and tap a recipe. Search multiple terms such as `portra dr400`, sort by name or filter by film simulation. Tap a thumbnail or swipe to preview a photo in place. Use the expand button for full screen. The catalog is local. Loading photos and opening articles contacts the original hosts and needs a network connection.
 4. Select Send to camera from a saved recipe. Set the X100VI to USB RAW CONV./BACKUP RESTORE and attach it with a USB-C data cable. Select a spare, already configured stills slot, read it and review the changes. Only confirm when ready to overwrite those values.
 
-**Experimental USB support.** The protocol has only been tested here with simulated camera responses. Make a separate backup first with [FUJIFILM TETHER APP](https://www.fujifilm-x.com/global/support/compatibility/software/tether-app/) or X Acquire. A loss of power or a rejected field can leave a partial transfer. Recovery is manual. The Camera tab shows the latest original values and can export that snapshot. This snapshot contains only the slot fields FilmShelf reads. No firmware is installed. After transfer, disconnect and reselect the slot to confirm persistence.
+## Camera slots and recovery
 
-## Gemini and screenshots
+**Experimental USB support.** Tests use simulated camera responses. Make a separate backup first with [FUJIFILM TETHER APP](https://www.fujifilm-x.com/global/support/compatibility/software/tether-app/) or X Acquire. No firmware is installed. A rejected setting or interruption can leave partial changes.
+
+- Set up C1–C7 as stills banks and select one. In Camera, find the X100VI and tap **Read** on a slot or **Read & back up C1–C7**. Reading temporarily switches the active slot and attempts to restore it. Tap a name to edit a copy. **Save** stores it on the shelf.
+- **Review changes** reads the destination again. Check every difference. Only confirm if you intend to change that slot. Before writing, FilmShelf must read and save the supported recipe fields in all seven slots. A failed read or backup stops the transfer.
+- Open a dated backup in **Camera** to review and restore one slot at a time. Restore requires matching camera identity, serial and firmware, a fresh preview and confirmation. Unsupported values may require manual recovery. Inactive settings, other camera controls and firmware are outside this backup. Backup exports include the serial number. After writing, disconnect and reselect the slot to verify persistence.
+
+## Recipe tools
+
+Tap the four-square button in **Library** or **My shelf**.
+
+| Tool | How to use it |
+| --- | --- |
+| What to shoot | Choose weather, time and lighting. **Now** uses the local hour. Recommendations explain their choices. No location or weather service is required. |
+| Collections | Create a collection and use the folder button on a recipe to add or remove it. Swipe a collection to delete it while keeping the recipes. |
+| Compare recipes | Pick two recipes or open comparison from a recipe. Turn on **Differences only** to highlight changed or missing values. |
+| Offline photos | Open a catalog recipe and tap **Save offline** to download its gallery. Pause and resume as needed. Downloads use your current data connection. Removing shared photos affects all recipes that use them. |
+| iCloud Drive | Choose the same dedicated private folder in iCloud Drive on each device. FilmShelf uses the Files picker to access just that folder. It merges recipes, stars and collections when connected, on foregrounding and after edits. Use **Sync now** to refresh. Other Files providers use their own storage. |
+
+Sync includes deletions. Independently edited versions can produce a conflict copy. Keep a separate backup of important recipes. API credentials, downloaded images and camera backups are excluded from the shared shelf file. Disconnecting leaves the existing copies in place.
+
+**Original JPEGs** — Go to **My shelf → Import → Extract from Fujifilm JPEG**, or choose a JPEG in Files. FilmShelf reads supported [Fujifilm MakerNotes](https://exiftool.sourceforge.net/TagNames/FujiFilm.html) locally. It leaves unknown values blank for review. Screenshots, edited files and social media downloads often lack these tags. A picture records the settings used for that exposure and may omit the original recipe's automatic choices.
+
+**Home Screen** — After running the app, add the FilmShelf widget from the iPhone widget gallery. The small widget opens Favorites. The medium widget adds Camera and Ideas. These shortcuts only navigate.
+
+## Gemini, ChatGPT, Claude and screenshots
 
 Open the Gemini tab to describe a look or choose an image. Paste accepts a copied image, including a screenshot from the iPhone screenshot menu. For a recipe screenshot, tap **Review detected settings**. Apple Vision reads the text on the device. Check signs, numbers and white balance before saving. Screenshots with multiple recipes or unconventional layouts may require editing.
 
-- **Gemini app or web** — The default workflow needs no key. Tap Copy & open Gemini, paste the prompt in Gemini and copy the reply. Back in FilmShelf, tap Paste beside Gemini reply to validate it. If asked, sign in on Google’s own screen. The prompt contains text only. To use a screenshot, attach it in Gemini yourself or select Use text in description first.
+- **Use a chat app** — Choose **Copy & open Gemini**, **Copy & open ChatGPT** or **Copy & open Claude**. Paste the prompt in the app or browser, attach a reference photo there if needed, then copy the JSON reply. Return to FilmShelf and tap Paste to validate it. Only prompt text is copied. The prompt stays out of the URL. These buttons require no API key.
+- **Refine this look** — From the preview, ask for a specific change. The next prompt includes the previous camera settings and your new instructions. Attach the photo again if you want to use it for the revision.
 - **Personal Gemini API key** — Open the gear button, add your own [Google AI Studio key](https://aistudio.google.com/apikey) and describe a look. FilmShelf keeps that key in this device’s Keychain. Use Remove saved key to delete it. Never commit a key. This integration is intended for a personal key supplied at runtime. For a publicly distributed service, keep shared developer credentials on a backend.
 - **Photo reference** — With a key configured, explicitly turn on Include image, choose Generate with image and confirm. FilmShelf sends a resized JPEG along with your description and the output schema to Google. A look inferred from a scene is an approximation. Consider visible personal details before sending.
 - **Review** — Expand Recipe JSON to inspect or share the response. Check any defaulted settings, then select Review and save. Saving a draft does not start a camera transfer.

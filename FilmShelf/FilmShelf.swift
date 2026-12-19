@@ -10,6 +10,9 @@ let accent=adaptive(UIColor(red:0.73,green:0.235,blue:0.105,alpha:1),UIColor(red
 @main struct FilmShelfApp: App {
     @AppStorage("appearance") private var appearance="System"
     @StateObject private var library = Library()
+    @Environment(\.scenePhase) private var phase
+    @StateObject private var drive = DriveSync()
+    @StateObject private var offline = OfflineStore()
     @StateObject private var usb = USBDiscovery()
     var body: some Scene {
         WindowGroup {
@@ -19,10 +22,14 @@ let accent=adaptive(UIColor(red:0.73,green:0.235,blue:0.105,alpha:1),UIColor(red
                 Studio().tabItem{Label("Gemini",systemImage:"sparkles")}.tag(3)
                 CameraView().tabItem{Label("Camera",systemImage:"camera")}.tag(2)
             }
+            .onOpenURL{library.openShortcut($0)}
+            .onAppear{drive.sync(library)}
+            .onChange(of:phase){_,state in if state == .active {drive.sync(library)}}
+            .onChange(of:library.mine){_,_ in drive.sync(library)}
             .sheet(item:$library.draft) { recipe in Editor(recipe:recipe) }
             .sheet(isPresented:$library.importing) { ImportView() }
             .alert("Library",isPresented:Binding(get:{library.problem != nil},set:{_ in library.problem=nil})) { Button("OK"){} } message: { Text(library.problem ?? "") }
-            .environmentObject(library).environmentObject(usb).tint(accent).preferredColorScheme(appearance=="System" ? nil : appearance=="Dark" ? .dark : .light)
+            .environmentObject(library).environmentObject(usb).environmentObject(offline).environmentObject(drive).tint(accent).preferredColorScheme(appearance=="System" ? nil : appearance=="Dark" ? .dark : .light)
         }
     }
 }
@@ -95,6 +102,11 @@ struct Shelf:View {
                     HStack {
                         Label("FILMSHELF",systemImage:"camera.aperture").font(.system(.caption,design:.monospaced,weight:.bold)).tracking(1.5)
                         Spacer()
+                        Menu {
+                            ForEach(ShelfTool.allCases){tool in
+                                Button(tool.rawValue,systemImage:tool.icon){path.append(tool.id)}
+                            }
+                        } label:{Image(systemName:"square.grid.2x2").frame(width:40,height:44).foregroundStyle(ink)}.accessibilityLabel("Recipe tools")
                         Menu {
                             Picker("Appearance",selection:$appearance) {
                                 ForEach(["System","Light","Dark"],id:\.self){Text($0)}
@@ -189,11 +201,19 @@ struct Shelf:View {
             .sheet(isPresented:$article){Article(url:URL(string:"https://fujixweekly.com/fujifilm-x-trans-iv-recipes/")!).ignoresSafeArea()}
             .toolbar(.hidden,for:.navigationBar)
             .navigationDestination(for:String.self) { id in
-                if let r = (lib.mine.recipes + lib.catalog).first(where:{$0.id==id}) { Detail(recipe:r) }
+                if let tool=ShelfTool.allCases.first(where:{$0.id==id}) {ShelfTools(tool:tool)}
+                else if let r = (lib.mine.recipes + lib.catalog).first(where:{$0.id==id}) { Detail(recipe:r) }
+            }
+            .onChange(of:lib.shortcut,initial:true){_,target in
+                guard personal,let target else {return}
+                path=[];resetFilters()
+                if target=="favorites" {filter="Favorites"}
+                if target=="suggestions" {path=[ShelfTool.suggestions.id]}
+                lib.shortcut=nil
             }
             .onChange(of:lib.mine.recipes.first?.id) { _,_ in if personal { resetFilters() } }
             .onChange(of:lib.tab) { _, tab in
-                if personal, tab==1, let id=lib.mine.recipes.first?.id, path.last != id {
+                if personal, tab==1, path.last != ShelfTool.suggestions.id, let id=lib.mine.recipes.first?.id, path.last != id {
                     path=[]
                 }
             }

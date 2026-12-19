@@ -14,9 +14,19 @@ The target is an iPhone connected to a Fujifilm X100VI by USB-C.
 
 - [ ] Back up with X Acquire. On the actual camera, record firmware and confirm USB discovery and slot selection. Compare the preview with one existing spare slot. Use no saved-setting writes for this check.
 - [ ] With approval, test one controlled change. Verify the result in the camera menu after a restart. Restore and check all slots. Then exercise grain, Kelvin, white balance shifts, DR, clarity and interrupted transfers.
-- [ ] Add tested in-app restoration. Current backups support manual recovery. Investigate handling of white balance shifts stored separately for each mode.
+- [x] Add seven-slot recipe snapshots, per-slot review, read/edit and guarded restore with simulated checks.
+- [ ] Verify restore on the original hardware, including mode-specific white balance shifts, unknown values and inactive fields.
 - [ ] Review the 91 catalog entries requiring choices before transfer. Preserve ambiguous values for editing. Test monochrome toning and older grain settings.
 - [ ] Review image-to-variant matching and network failures. Expired Eterna’s PRO Neg. Std alternate shares the article’s original Eterna gallery. Check attribution and obtain appropriate permissions before distributing a compiled app.
+
+## Build 7 device verification
+
+- [x] Copy and open ChatGPT and Claude, with reply attribution and follow-up refinements.
+- [x] Offline photo downloads, side-by-side comparison, personal collections and weather, lighting and time recommendations.
+- [x] Original JPEG extraction with EXIF and MakerNote fixtures. Unrecognized fields stay blank.
+- [x] Optional Files-based iCloud Drive shelf sync and Home Screen shortcuts to favorites, camera and recommendations.
+- [ ] Try real X100VI JPEGs, including monochrome and Kelvin settings. Compare the results to the camera.
+- [ ] Test a folder shared between two iPhones with simultaneous offline edits and reconnection. Verify widget links from the Home Screen and saved galleries in airplane mode.
 
 ## TestFlight
 

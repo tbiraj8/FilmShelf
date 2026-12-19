@@ -82,6 +82,7 @@ struct Studio:View {
     @State private var brief=""
     @State private var json=""
     @State private var output:GeneratedRecipe?
+    @State private var previous:Recipe?
     @State private var failure=""
     @State private var copied=false
     @State private var chat:RecipeChat = .gemini
@@ -107,8 +108,9 @@ struct Studio:View {
         }
         return description
     }
+    private var instruction:String {Gemini.refine(handoffDescription,previous:previous)}
     private func copyPrompt(open destination:RecipeChat? = nil) {
-        UIPasteboard.general.setItems([["public.utf8-plain-text":Gemini.prompt(handoffDescription)]],
+        UIPasteboard.general.setItems([["public.utf8-plain-text":Gemini.prompt(instruction)]],
                                       options:[.localOnly:true,.expirationDate:Date().addingTimeInterval(600)])
         copied=true
         typing=false
@@ -131,7 +133,14 @@ struct Studio:View {
             ScrollViewReader { reader in
                 List {
                     Section {
-                        TextField("Describe the light, colors and mood…",text:$brief,axis:.vertical)
+                        if let previous {
+                            HStack {
+                                Label("Refining \(previous.name)",systemImage:"arrow.triangle.2.circlepath")
+                                Spacer()
+                                Button("Start fresh"){self.previous=nil;brief="";output=nil}.buttonStyle(.borderless)
+                            }.disabled(busy)
+                        }
+                        TextField(previous == nil ? "Describe the light, colors and mood…" : "What should change? Try softer shadows…",text:$brief,axis:.vertical)
                             .lineLimit(3...8).focused($typing).disabled(busy).accessibilityIdentifier("studio.description").id("description")
                         HStack {
                             ForEach(ideas,id:\.0) { idea in
@@ -143,11 +152,11 @@ struct Studio:View {
                         } else if configured {
                             Button(sendsImage ? "Generate with image" : "Generate with Gemini",systemImage:"sparkles") {
                                 if sendsImage {confirmUpload=true} else {generate()}
-                            }.disabled(loadingPhoto || (description.isEmpty && !sendsImage) || description.count>2000)
+                            }.disabled(loadingPhoto || (description.isEmpty && !sendsImage) || instruction.count>2000)
                         }
                     } header: {Text("Fujifilm X100VI")} footer:{
-                        if description.count>2000 {Text("Keep the description under 2,000 characters.").foregroundStyle(accent)}
-                        else if configured {Text(sendsImage ? "Google will receive the image and description after you confirm. API charges may apply." : "Generate sends this description and the recipe format to Google. API charges may apply.")}
+                        if instruction.count>2000 {Text("Keep the description and previous settings under 2,000 characters.").foregroundStyle(accent)}
+                        else if configured {Text(sendsImage ? "Google will receive the image and description after you confirm. API charges may apply." : "Generate sends the description, any previous settings and the recipe format to Google. API charges may apply.")}
                     }
                     Section {
                         ForEach(RecipeChat.allCases,id:\.self) { destination in
@@ -157,7 +166,7 @@ struct Studio:View {
                         }
                     } header:{Text("Use your chat app")} footer:{
                         Text(photo == nil ? "Paste the prompt in your chat, then bring its JSON reply back here." : "Only text is copied. Attach the photo yourself in the chat, then bring its JSON reply back here.")
-                    }.disabled(busy || handoffDescription.isEmpty || description.count>2000 || loadingPhoto)
+                    }.disabled(busy || handoffDescription.isEmpty || instruction.count>2000 || loadingPhoto)
                     PhotoInput(photo:$photo,loading:$loadingPhoto,includeImage:$includeImage,configured:configured){text in
                         brief=text
                         reader.scrollTo("description",anchor:.top)
@@ -170,6 +179,13 @@ struct Studio:View {
                                 Text("Starter values used for \(output.defaults.joined(separator:", ")).").font(.footnote).foregroundStyle(.secondary)
                             }
                             Button("Review and save",systemImage:"slider.horizontal.3"){lib.draft=output.recipe}
+                            Button("Refine this look",systemImage:"text.bubble"){
+                                previous=output.recipe
+                                self.output=nil;json="";brief="";paste=false;copied=false
+                                photo=nil;includeImage=false
+                                reader.scrollTo("description",anchor:.top)
+                                typing=true
+                            }
                             DisclosureGroup("Recipe JSON") {
                                 Text(output.json).font(.caption.monospaced()).textSelection(.enabled)
                                 ShareLink(item:output.json){Label("Share JSON",systemImage:"square.and.arrow.up")}
@@ -183,7 +199,7 @@ struct Studio:View {
                     Section {
                         Button(copied ? "Prompt copied" : "Copy prompt",systemImage:"doc.on.doc"){
                             copyPrompt()
-                        }.disabled(handoffDescription.isEmpty || description.count>2000)
+                        }.disabled(handoffDescription.isEmpty || instruction.count>2000)
                         HStack {
                             Text("\(chat.rawValue) reply")
                             Spacer()
@@ -203,8 +219,8 @@ struct Studio:View {
                         }
                     } header:{Text("Review a reply")} footer:{Text("Paste checks the copied reply on this iPhone. You can also expand the text field to edit JSON before previewing.")}
                     .disabled(busy)
-                    if !brief.isEmpty || !json.isEmpty || output != nil || photo != nil {
-                        Button("Clear draft"){brief="";json="";output=nil;failure="";paste=false;photo=nil;includeImage=false;chat = .gemini;copied=false}.disabled(busy || loadingPhoto)
+                    if previous != nil || !brief.isEmpty || !json.isEmpty || output != nil || photo != nil {
+                        Button("Clear draft"){previous=nil;brief="";json="";output=nil;failure="";paste=false;photo=nil;includeImage=false;chat = .gemini;copied=false}.disabled(busy || loadingPhoto)
                     }
                 }
                 .scrollDismissesKeyboard(.interactively).scrollContentBackground(.hidden).background(paper)
@@ -241,7 +257,7 @@ struct Studio:View {
         typing=false;failure="";output=nil
         let id=UUID()
         requestID=id
-        let text=description
+        let text=Gemini.refine(description,previous:previous)
         let image=sendsImage ? photo?.jpeg : nil
         job=Task { @MainActor in
             defer {if id==requestID {job=nil}}

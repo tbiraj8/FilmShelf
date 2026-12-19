@@ -2,15 +2,34 @@ import Combine
 import Foundation
 
 @MainActor final class Library: ObservableObject {
-    struct Personal: Codable {
+    struct Personal: Codable, Equatable {
         var recipes = [Recipe]()
         var stars = Set<String>()
+        private var folders: [String:Set<String>]?
+        var collections: [String:Set<String>] {
+            get {folders ?? [:]}
+            set {folders=newValue}
+        }
+        mutating func delete(_ id:String) {
+            recipes.removeAll{$0.id==id}
+            stars.remove(id)
+            for name in collections.keys {collections[name]?.remove(id)}
+        }
     }
     @Published var mine = Personal()
     @Published var problem: String?
     @Published var draft: Recipe?
     @Published var importing = false
     @Published var tab = 0
+    @Published var shortcut:String?
+    func openShortcut(_ url:URL) {
+        guard url.scheme=="filmshelf", let target=url.host else {return}
+        switch target {
+        case "camera": shortcut=nil;tab=2
+        case "suggestions","favorites": shortcut=target;tab=1
+        default: break
+        }
+    }
     let catalog: [Recipe]
     private let file: URL?
     private nonisolated static var defaultFile: URL? {
@@ -44,6 +63,8 @@ import Foundation
             catch { problem = "Couldn’t read your recipes. \(error.localizedDescription)"; locked = true }
         }
     }
+    var all:[Recipe] {mine.recipes+catalog}
+    var canSync:Bool { !locked && file == URL.documentsDirectory.appending(path:"FilmShelf.json") }
     private var locked = false
     func update(_ edit: (inout Personal)->Void) -> Bool {
         guard !locked else { problem="Recipe file unavailable. Your original file has been preserved."; return false }

@@ -1,10 +1,13 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import PhotosUI
 
 struct Detail:View {
     let recipe:Recipe
     @EnvironmentObject var lib:Library
     @Environment(\.dismiss) var dismiss
+    @State private var folders=false
+    @State private var comparing=false
     @State private var article=false
     @State private var deleting=false
     @State private var sending=false
@@ -22,6 +25,7 @@ struct Detail:View {
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 if let photos=recipe.photos,!photos.isEmpty {
                     Gallery(recipe:recipe).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top:10,leading:0,bottom:12,trailing:0))
+                    OfflineControls(recipe:recipe)
                 }
                 if issues.isEmpty {
                     Button("Send to camera",systemImage:"camera"){sending=true}
@@ -46,15 +50,21 @@ struct Detail:View {
         }.scrollContentBackground(.hidden).background(paper).navigationTitle("Recipe").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement:.topBarTrailing) {
+                Button("Collections",systemImage:"folder"){folders=true}
+                Button("Compare recipes",systemImage:"rectangle.split.2x1"){comparing=true}
                 ShareLink(item:recipe.shareText) { Image(systemName:"square.and.arrow.up") }
                     .accessibilityLabel("Share recipe settings")
                 Star(id:recipe.id)
             }
         }
+        .sheet(isPresented:$folders){FolderPicker(id:recipe.id)}
+        .sheet(isPresented:$comparing){
+            NavigationStack {RecipeComparison(first:recipe).toolbar{Button("Done"){comparing=false}}}
+        }
         .sheet(isPresented:$sending){SendView(recipe:recipe)}
         .confirmationDialog("Delete this recipe?",isPresented:$deleting,titleVisibility:.visible) {
             Button("Delete",role:.destructive){
-                if lib.update({ $0.recipes.removeAll{$0.id==recipe.id}; $0.stars.remove(recipe.id) }) { dismiss() }
+                if lib.update({ $0.delete(recipe.id) }) { dismiss() }
             }
         }
     }
@@ -69,6 +79,8 @@ struct Detail:View {
 
 struct Editor:View {
     @State var recipe:Recipe
+    var cameraSlot:Int? = nil
+    @State private var reviewBank=false
     @EnvironmentObject var lib:Library
     @Environment(\.dismiss) var dismiss
     @State private var second=false
@@ -86,6 +98,12 @@ struct Editor:View {
                     TextField("Recipe name",text:$recipe.name)
                         .accessibilityIdentifier("editor.name")
                     TextField("Notes, lighting or equipment",text:Binding(get:{recipe.notes ?? ""},set:{recipe.notes=$0}),axis:.vertical)
+                    if let cameraSlot {
+                        Button("Review changes to C\(cameraSlot)",systemImage:"camera"){reviewBank=true}
+                            .disabled(recipe.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                            .sheet(isPresented:$reviewBank){SendView(recipe:recipe,slot:cameraSlot)}
+                        Text("Save keeps a copy on your shelf. Only the camera review can write settings.").font(.caption)
+                    }
                     Button("Reset settings to starter values",systemImage:"arrow.counterclockwise"){reset=true}
                     if recipe.second != nil { Picker("Exposure",selection:$second){Text("First").tag(false);Text("Second").tag(true)}.pickerStyle(.segmented) }
                 } footer:{
@@ -142,6 +160,7 @@ struct ImportView:View {
     @EnvironmentObject var lib:Library
     @Environment(\.dismiss) var dismiss
     @State private var picking=false
+    @State private var original:PhotosPickerItem?
     @State private var copied=false
     @State private var batch=false
     @State private var input=""
@@ -157,6 +176,9 @@ struct ImportView:View {
                     TextField("Paste JSON, CSV, recipe text or an HTTPS link",text:Binding(get:{input},set:{input=$0;batch=false;results=[];error=""}),axis:.vertical)
                         .accessibilityIdentifier("import.input")
                         .lineLimit(4...10).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(working)
+                    PhotosPicker(selection:$original,matching:.images,preferredItemEncoding:.current) {
+                        Label("Extract from Fujifilm JPEG",systemImage:"photo")
+                    }.disabled(working)
                     Button("Choose a file",systemImage:"folder"){picking=true}.disabled(working)
                     Button { job=Task { await read() } } label: {
                         if working {ProgressView()} else {Label("Find settings",systemImage:"text.magnifyingglass")}
@@ -196,15 +218,33 @@ struct ImportView:View {
             }.scrollContentBackground(.hidden).background(paper)
             .navigationTitle("Import").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.cancellationAction){Button("Close"){dismiss()}} }
-            .fileImporter(isPresented:$picking,allowedContentTypes:[.json,.commaSeparatedText,.plainText]) { result in
+            .fileImporter(isPresented:$picking,allowedContentTypes:[.json,.commaSeparatedText,.plainText,.jpeg]) { result in
                 do {
                     let url=try result.get()
                     let access=url.startAccessingSecurityScopedResource()
                     defer {if access {url.stopAccessingSecurityScopedResource()}}
+                    if (try url.resourceValues(forKeys:[.contentTypeKey]).contentType)?.conforms(to:.jpeg)==true {
+                        let handle=try FileHandle(forReadingFrom:url)
+                        defer {try? handle.close()}
+                        edit=try PhotoRecipe.extract(handle.read(upToCount:2_000_000) ?? Data())
+                        return
+                    }
                     guard (try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0)<=1_000_000 else {throw TransferError("Choose a UTF-8 file up to 1 MB.")}
                     input=try String(contentsOf:url,encoding:.utf8)
                     job=Task {await read()}
                 } catch {self.error=error.localizedDescription}
+            }
+            .onChange(of:original){_,item in
+                guard let item else {return}
+                job=Task { @MainActor in
+                    working=true;error=""
+                    defer {working=false;original=nil}
+                    do {
+                        guard let data=try await item.loadTransferable(type:Data.self) else {throw TransferError("Choose an original JPEG.")}
+                        let draft=try await Task.detached {try PhotoRecipe.extract(data)}.value
+                        if !Task.isCancelled {edit=draft}
+                    } catch {self.error=error.localizedDescription}
+                }
             }
             .sheet(item:$edit) { r in Editor(recipe:r) }
             .onChange(of:lib.mine.recipes.first?.id){_,_ in dismiss()}

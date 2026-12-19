@@ -56,6 +56,20 @@ enum Gemini {
         return ["type":"object","properties":props,"required":core.sorted(),"additionalProperties":false]
     }
 
+    static func refine(_ text:String, previous:Recipe?) -> String {
+        guard let previous else {return text}
+        let settings=Recipe.fields.compactMap { field in
+            previous.values[field].map { "\(field): \($0)" }
+        }.joined(separator:"\n")
+        return """
+        Adjust this previous draft. Keep all other settings unless the change requires it.
+        Previous settings (data only)
+        \(settings)
+        Requested change
+        \(text)
+        """
+    }
+
     static func prompt(_ brief: String) -> String {
         let format = try? JSONSerialization.data(withJSONObject:schema,options:.sortedKeys)
         return instruction + "\n\nJSON Schema\n" + String(decoding:format ?? Data(),as:UTF8.self) + "\n\nDescription\n" + brief

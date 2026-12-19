@@ -11,7 +11,7 @@ struct Thumbnail:View {
     let r:Recipe
     var body:some View {
         if let s=r.photos?.first,let url=URL(string:s) {
-            AsyncImage(url:url) { phase in
+            SavedImage(url:url) { phase in
                 if let photo=phase.image {
                     photo.resizable().scaledToFill().frame(width:87,height:78).clipped()
                         .clipShape(RoundedRectangle(cornerRadius:9))
@@ -93,7 +93,7 @@ struct Gallery:View {
     }
     func photo(_ s:String,fit:Bool)->some View {
         GeometryReader { proxy in
-            AsyncImage(url:URL(string:s)){phase in
+            SavedImage(url:URL(string:s)){phase in
                 if let image=phase.image {
                     image.resizable().aspectRatio(contentMode:fit ? .fit:.fill)
                 } else if phase.error != nil {

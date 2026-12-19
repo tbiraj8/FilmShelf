@@ -7,7 +7,9 @@ Read [TODO.md](TODO.md) when planning the next feature. Keep the roadmap and REA
 - FilmShelf is a SwiftUI iPhone app with an iOS 17 deployment target. The Xcode project discovers source files under FilmShelf, FilmShelfTests and FilmShelfUITests. Keep the model source list in Package.swift in sync for local macOS tests.
 - Recipe.swift and Format.swift handle recipe text and structured imports. Keep the schema, examples and Tools/format.py aligned.
 - Studio.swift, Gemini.swift and PhotoInput.swift handle the optional Gemini connection and local image recognition. Keep the no-key handoff available. Photos require explicit confirmation before an API upload. Validate generated values before offering a draft.
-- Bank.swift, Session.swift and Camera.swift handle experimental USB transfers to the X100VI. Preserve slot selection checks, the review step, the backup and verification by reading values back. The app must never write to the camera just because a recipe was generated or imported.
+- Library.swift and Merge.swift track shelf changes. Drive.swift coordinates access to a user-selected folder. Keep credentials, downloads, test shelves and camera backups out of sync. PhotoRecipe.swift parses bounded EXIF metadata. Keep unknown fields blank.
+- The FilmShelfWidget extension inherits signing settings from FilmShelf.xcconfig. Its URL routes navigate only. Preserve support for personal signing without iCloud containers or App Groups.
+- Bank.swift, Session.swift, BankManager.swift and Camera.swift handle experimental USB transfers to the X100VI. Preserve slot selection checks, the review step, the backup and verification by reading values back. The app must never write to the camera just because a recipe was generated or imported.
 
 ## Verification
 

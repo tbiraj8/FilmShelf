@@ -92,6 +92,41 @@ final class GalleryTests: XCTestCase {
         XCTAssertEqual(simulation.value as? String,"Classic Chrome")
     }
 
+    func testRecipeToolsAndCameraRemainReadOnlyOnOpen() {
+        let app = launch()
+        let tools = app.buttons["Recipe tools"]
+        XCTAssertTrue(tools.waitForExistence(timeout: 12))
+        tools.tap()
+        let suggestions = app.buttons["What to shoot"]
+        XCTAssertTrue(suggestions.waitForExistence(timeout: 6))
+        suggestions.tap()
+        XCTAssertTrue(app.navigationBars["What to shoot"].waitForExistence(timeout: 6))
+        app.tabBars.buttons["Camera"].tap()
+        let read = app.buttons["Read & back up C1–C7"]
+        XCTAssertTrue(read.waitForExistence(timeout: 6))
+        XCTAssertFalse(read.isEnabled)
+    }
+
+    func testCompareAndCollect() {
+        let app=launch()
+        let row=app.buttons.matching(NSPredicate(format:"label CONTAINS 'Kodachrome 64'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout:12))
+        row.tap()
+        let compare=app.buttons["Compare recipes"]
+        XCTAssertTrue(compare.waitForExistence(timeout:6))
+        compare.tap()
+        XCTAssertTrue(app.buttons["Choose 2"].waitForExistence(timeout:6))
+        app.buttons["Done"].tap()
+        app.buttons["Collections"].tap()
+        let field=app.textFields["New collection"]
+        XCTAssertTrue(field.waitForExistence(timeout:5))
+        field.tap()
+        field.typeText("Trips")
+        app.buttons["Create"].tap()
+        XCTAssertTrue(app.switches["Trips"].firstMatch.waitForExistence(timeout:5))
+        app.buttons["Done"].tap()
+    }
+
     func testSearchFilterAndClear() {
         let app = launch()
         let field = app.textFields["shelf.search"]

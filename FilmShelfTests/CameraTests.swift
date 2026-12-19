@@ -10,6 +10,35 @@ final class CameraTests: XCTestCase {
         return data
     }
 
+    @MainActor
+    func testSevenBankBackupAndRestorePreview() async throws {
+        var recipe=Recipe.starter()
+        recipe.name="Rain"
+        recipe.values["White Balance"]="5200K"
+        recipe.values["WB Shift"]="R+2 B-4"
+        recipe.values["Shadow"]="-0.5"
+        let bank=Plan(recipe).writes
+        var selected=3
+        let info=deviceInfo()
+        let session=BankSession { op,property,payload in
+            if op==0x1001 {return info}
+            if property==0xD18C {
+                if let payload {selected=try payload.number()}
+                return .word(selected)
+            }
+            XCTAssertNil(payload)
+            return try XCTUnwrap(bank[try XCTUnwrap(property)])
+        }
+        let copy=try await session.snapshotAll()
+        XCTAssertEqual(selected,3)
+        XCTAssertEqual(copy.slots.map(\.slot),Array(1...7))
+        let saved=try JSONDecoder().decode(CameraBackup.self,from:JSONEncoder().encode(copy))
+        XCTAssertEqual(try saved.slots[3].restorePlan().writes,bank)
+        XCTAssertThrowsError(try CameraBackup(Array(copy.slots.dropLast())))
+        let invalid=FilmShelf.Preview(info:copy.slots[0].info,slot:1,original:[:],proposed:[:])
+        XCTAssertThrowsError(try invalid.restorePlan())
+    }
+
     func testRejectsUnsupportedAndTruncatedCameraInfo() {
         XCTAssertThrowsError(try CameraInfo(deviceInfo(model: "Other")))
         XCTAssertThrowsError(try CameraInfo(deviceInfo().dropLast()))
