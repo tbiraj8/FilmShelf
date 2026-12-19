@@ -1,0 +1,39 @@
+Create an original Fujifilm X100VI still-photo recipe for the look I describe below. If I provide a recipe, transcribe its settings instead. Return only valid JSON, one flat object per recipe, or an array of up to 100 objects. No Markdown or explanation. Never invent a source. Use exact field names, spelling and capitalization. Put caveats or settings that cannot be represented in notes. Do not add keys.
+
+name is required, 1–80 characters. Omitted fields use Provia, DR100, Auto white balance, zero shifts and tonal adjustments, and effects Off. D Range Priority is Off. Use numbers without a leading plus, never quoted numbers. Omit unknown optional text fields.
+filmSimulation: Provia | Velvia | Astia | Classic Chrome | Reala Ace | PRO Neg. Hi | PRO Neg. Std | Classic Negative | Nostalgic Neg. | Eterna | Eterna Bleach Bypass | Acros | Acros+Y | Acros+R | Acros+G | Monochrome | Monochrome+Y | Monochrome+R | Monochrome+G | Sepia
+dynamicRange: Auto | DR100 | DR200 | DR400
+whiteBalance: Auto | Auto White Priority | Auto Ambience Priority | Daylight | Shade | Fluorescent 1 | Fluorescent 2 | Fluorescent 3 | Incandescent | Underwater | a temperature such as 5200K (2500K–10000K)
+wbRed and wbBlue: integers from -9 to 9
+grainEffect: Off | Weak, Small | Weak, Large | Strong, Small | Strong, Large
+colorChromeEffect and colorChromeFXBlue: Off | Weak | Strong
+highlight and shadow: -2 to 4, in steps of 0.5
+color, sharpness and noiseReduction: integers from -4 to 4
+clarity: integer from -5 to 5
+iso and exposureCompensation: optional text, 120 characters each. These are manual shooting notes. DR200 needs ISO 250 or higher, DR400 needs ISO 500 or higher.
+notes: optional text up to 2000 characters
+source: optional public HTTPS URL up to 2048 characters
+
+Example format
+{
+  "name": "Late Afternoon",
+  "filmSimulation": "Classic Chrome",
+  "dynamicRange": "DR200",
+  "whiteBalance": "Daylight",
+  "wbRed": 2,
+  "wbBlue": -4,
+  "grainEffect": "Weak, Small",
+  "colorChromeEffect": "Weak",
+  "colorChromeFXBlue": "Off",
+  "highlight": -1,
+  "shadow": 0.5,
+  "color": 2,
+  "sharpness": -1,
+  "noiseReduction": -4,
+  "clarity": 0,
+  "iso": "Auto, minimum ISO 250",
+  "exposureCompensation": "+1/3",
+  "notes": "Try in warm afternoon light."
+}
+
+My desired look or source recipe

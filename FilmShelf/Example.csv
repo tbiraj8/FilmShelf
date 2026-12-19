@@ -1,0 +1,3 @@
+name,filmSimulation,dynamicRange,whiteBalance,wbRed,wbBlue,grainEffect,colorChromeEffect,colorChromeFXBlue,highlight,shadow,color,sharpness,noiseReduction,clarity,iso,exposureCompensation,notes,source
+Late Afternoon,Classic Chrome,DR200,Daylight,2,-4,"Weak, Small",Weak,Off,-1,0.5,2,-1,-4,0,"Auto, minimum ISO 250",+1/3,Try in warm afternoon light.,
+Quiet Streets,Acros+R,,,,,,,,,1,,,-3,,,,,

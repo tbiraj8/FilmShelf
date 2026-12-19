@@ -1,0 +1,39 @@
+# Local code signing, credentials, and personal configuration
+Local.xcconfig
+*.local.xcconfig
+.env
+.env.*
+*.p12
+*.p8
+*.pem
+*.key
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.keychain*
+GoogleService-Info.plist
+Secrets.*
+.netrc
+
+# Local camera settings and device data
+LatestSlotBackup.json
+Slot-*.json
+FilmShelf.json
+*.RAF
+*.raf
+*.DAT
+*.dat
+
+# Generated files
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcarchive
+*.ipa
+*.app/
+*.dSYM/

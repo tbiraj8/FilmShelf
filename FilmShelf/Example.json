@@ -1,0 +1,20 @@
+{
+  "name": "Late Afternoon",
+  "filmSimulation": "Classic Chrome",
+  "dynamicRange": "DR200",
+  "whiteBalance": "Daylight",
+  "wbRed": 2,
+  "wbBlue": -4,
+  "grainEffect": "Weak, Small",
+  "colorChromeEffect": "Weak",
+  "colorChromeFXBlue": "Off",
+  "highlight": -1,
+  "shadow": 0.5,
+  "color": 2,
+  "sharpness": -1,
+  "noiseReduction": -4,
+  "clarity": 0,
+  "iso": "Auto, minimum ISO 250",
+  "exposureCompensation": "+1/3",
+  "notes": "Try in warm afternoon light."
+}
