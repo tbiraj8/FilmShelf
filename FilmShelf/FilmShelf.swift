@@ -6,52 +6,6 @@ func adaptive(_ light:UIColor,_ dark:UIColor)->Color {
 let paper=adaptive(UIColor(red:0.967,green:0.955,blue:0.924,alpha:1),UIColor(red:0.071,green:0.076,blue:0.070,alpha:1))
 let ink=adaptive(UIColor(white:0.105,alpha:1),UIColor(white:0.95,alpha:1))
 let accent=adaptive(UIColor(red:0.73,green:0.235,blue:0.105,alpha:1),UIColor(red:1,green:0.57,blue:0.38,alpha:1))
-@MainActor final class Library: ObservableObject {
-    struct Personal: Codable {
-        var recipes = [Recipe]()
-        var stars = Set<String>()
-    }
-    @Published var mine = Personal()
-    @Published var problem: String?
-    @Published var draft: Recipe?
-    @Published var importing = false
-    @Published var tab = 0
-    let catalog: [Recipe]
-    private let file = URL.documentsDirectory.appending(path:"FilmShelf.json")
-    #if DEBUG
-    private let temporaryLibrary = ProcessInfo.processInfo.arguments.contains("-FilmShelfUITest")
-    #else
-    private let temporaryLibrary = false
-    #endif
-    init() {
-        do {
-            let data = try Data(contentsOf: Bundle.main.bundleURL.appending(path:"Catalog.json"))
-            catalog = try JSONDecoder().decode([Recipe].self,from:data)
-        } catch { catalog = []; problem = error.localizedDescription }
-        if !temporaryLibrary && FileManager.default.fileExists(atPath:file.path) {
-            do { mine=try JSONDecoder().decode(Personal.self, from:Data(contentsOf:file)) }
-            catch { problem = "Couldn’t read your recipes. \(error.localizedDescription)"; locked = true }
-        }
-    }
-    private var locked = false
-    func update(_ edit: (inout Personal)->Void) -> Bool {
-        guard !locked else { problem="Recipe file unavailable. Your original file has been preserved."; return false }
-        var next=mine
-        edit(&next)
-        do {
-            if !temporaryLibrary { try JSONEncoder().encode(next).write(to:file,options:.atomic) }
-            mine=next
-            return true
-        }
-        catch { problem=error.localizedDescription; return false }
-    }
-    func star(_ id:String) {
-        _ = update { if !$0.stars.insert(id).inserted { $0.stars.remove(id) } }
-    }
-    func save(_ recipe:Recipe) -> Bool {
-        update { $0.recipes.removeAll{$0.id==recipe.id}; $0.recipes.insert(recipe,at:0) }
-    }
-}
 
 @main struct FilmShelfApp: App {
     @AppStorage("appearance") private var appearance="System"

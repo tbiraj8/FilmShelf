@@ -26,4 +26,6 @@ The target is an iPhone connected to a Fujifilm X100VI by USB-C.
 - [x] Paste text or a link, import JSON or CSV from Files, copy the AI prompt, and share templates.
 - [x] Experimental C1–C7 transfer path with review, local snapshot, confirmation and readback. Simulated tests only.
 - [x] Add native UI coverage for inline preview, full screen, search, editor, imports, Gemini JSON and screenshot recognition.
+- [x] Add XCTest unit coverage and an isolated end-to-end recipe creation, editing, persistence and deletion test.
+- [ ] Add CI/CD in a later iteration. Start with the macOS unit tests and iOS simulator UI tests, then decide how to sign and distribute builds.
 - [ ] Inspect all screens on device in both appearance modes. Check editing, persistence, JSON/CSV import and in-app gallery navigation.

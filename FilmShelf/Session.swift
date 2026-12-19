@@ -37,11 +37,13 @@ struct Preview:Codable,Equatable {
         guard try await read(0xD18C) == .word(slot) else {throw TransferError("Couldn’t verify C\(slot).")}
     }
     func run(slot:Int,plan:Plan,expected:Preview?=nil,backup:(Preview)throws->Void) async throws ->Preview {
+        guard (1...7).contains(slot) else {throw TransferError("Choose C1–C7.")}
         guard plan.issues.isEmpty,plan.writes[0xD192] != nil,Set(plan.writes.keys).isSubset(of:Plan.order) else {throw TransferError("Review recipe settings.")}
         let info=try CameraInfo(await send(0x1001,nil,nil))
         let old=try await read(0xD18C).number()
-        try await select(slot)
         do {
+            // The camera may switch slots even if the confirmation read fails.
+            try await select(slot)
             var original=[Int:Data]()
             for k in Plan.order { original[k]=try await read(k) }
             try await confirm(slot)

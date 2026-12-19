@@ -37,3 +37,7 @@ xcuserdata/
 *.ipa
 *.app/
 *.dSYM/
+
+# Local Swift Package Manager builds
+.build/
+.swiftpm/

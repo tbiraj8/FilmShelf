@@ -10,6 +10,9 @@
    <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES">
       <Testables>
          <TestableReference skipped="NO" parallelizable="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C00000000000000000000001" BuildableName="FilmShelfTests.xctest" BlueprintName="FilmShelfTests" ReferencedContainer="container:FilmShelf.xcodeproj"/>
+         </TestableReference>
+         <TestableReference skipped="NO" parallelizable="NO">
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B00000000000000000000001" BuildableName="FilmShelfUITests.xctest" BlueprintName="FilmShelfUITests" ReferencedContainer="container:FilmShelf.xcodeproj"/>
          </TestableReference>
       </Testables>

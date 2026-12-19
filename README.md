@@ -34,14 +34,24 @@ JSON is recommended. See [the prompt](FilmShelf/AI-Prompt.txt), [v1 schema](Film
 
 ## Local checks
 
-From the project folder with Xcode selected, run
+From the project folder on macOS 14 or later with Xcode selected, run the unit tests without signing or connecting an iPhone.
+
+```sh
+xcrun swift test
+```
+
+The Swift package uses the same model code, catalog and XCTest files as the iOS app. It checks recipe parsing, Gemini request and reply handling, library persistence and recovery, and simulated camera operations.
+
+Run the additional catalog, template and simulated transfer checks from the same folder.
 
 ```sh
 xcrun swiftc FilmShelf/Recipe.swift FilmShelf/Bank.swift FilmShelf/Session.swift FilmShelf/Format.swift FilmShelf/Gemini.swift Tests/Checks.swift -o /tmp/filmshelf-tests
 /tmp/filmshelf-tests
 ```
 
-Run Product → Test in Xcode for the native UI tests on an unlocked test device. They use an in-memory recipe library in Debug builds. Screenshot tests use a generated sample, and Gemini tests use fixture JSON without a live API call.
+For the full suite, open `FilmShelf.xcodeproj`, choose the FilmShelf scheme and an unlocked iPhone or iOS simulator, then run **Product → Test**. To run just the end-to-end test, select `RecipeFlowTests` in the Test navigator.
+
+The end-to-end test creates a recipe, changes its simulation, verifies the saved values after relaunches and confirms deletion after a final restart. It uses a unique temporary shelf in Debug. The other UI tests use an in-memory shelf. Screenshot tests use a generated sample. These tests require neither Gemini credentials nor an attached camera.
 
 The optional Playwright smoke test opens six public article pages in headless Chrome and checks a sample of photo downloads. With Node.js and Chrome installed, run it from the project directory.
 
