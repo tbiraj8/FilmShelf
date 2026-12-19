@@ -18,6 +18,13 @@ The target is an iPhone connected to a Fujifilm X100VI by USB-C.
 - [ ] Review the 91 catalog entries requiring choices before transfer. Preserve ambiguous values for editing. Test monochrome toning and older grain settings.
 - [ ] Review image-to-variant matching and network failures. Expired Eterna’s PRO Neg. Std alternate shares the article’s original Eterna gallery. Check attribution and obtain appropriate permissions before distributing a compiled app.
 
+## TestFlight
+
+- [x] Run GitHub Actions on pushes and pull requests. Test the iPhone app in Simulator, prepare a downloadable Simulator build on pushes and verify an unsigned iOS release archive.
+- [ ] Confirm catalog distribution permissions, privacy disclosures and Apple Developer Program membership. Register the release bundle ID and create its matching App Store Connect record.
+- [ ] Create a protected GitHub environment for releases with approval and branch restrictions. Keep Apple signing credentials and the App Store Connect key exclusive to that environment.
+- [ ] Require passing CI for the release commit. Assign a unique build number, archive again with distribution signing, then validate the archive. Start with a manually approved upload to internal TestFlight. Enable automated delivery only after verifying the first installation.
+
 ## Current development build
 
 - [x] Native iPhone app with local recipe storage, favorites, editable copies and search.
@@ -27,5 +34,4 @@ The target is an iPhone connected to a Fujifilm X100VI by USB-C.
 - [x] Experimental C1–C7 transfer path with review, local snapshot, confirmation and readback. Simulated tests only.
 - [x] Add native UI coverage for inline preview, full screen, search, editor, imports, Gemini JSON and screenshot recognition.
 - [x] Add XCTest unit coverage and an isolated end-to-end recipe creation, editing, persistence and deletion test.
-- [ ] Add CI/CD in a later iteration. Start with the macOS unit tests and iOS simulator UI tests, then decide how to sign and distribute builds.
 - [ ] Inspect all screens on device in both appearance modes. Check editing, persistence, JSON/CSV import and in-app gallery navigation.

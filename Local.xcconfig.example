@@ -1,0 +1,4 @@
+// Save as Local.xcconfig next to FilmShelf.xcconfig. Git ignores that file.
+// Choose a unique bundle ID and use your own team ID from Xcode.
+PRODUCT_BUNDLE_IDENTIFIER = com.yourname.filmshelf
+DEVELOPMENT_TEAM = YOURTEAMID

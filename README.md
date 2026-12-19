@@ -1,12 +1,51 @@
 # FilmShelf
 
+[![FilmShelf CI](https://github.com/tbiraj8/FilmShelf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tbiraj8/FilmShelf/actions/workflows/ci.yml)
+
 FilmShelf is an iPhone app for collecting, editing and previewing Fujifilm recipes. Browse 205 recipes, scan a screenshot on your device, or describe a look in the Gemini tab. Review settings before trying an experimental USB transfer to an X100VI.
 
-## Install from source
+## Install on your iPhone
 
-Open `FilmShelf.xcodeproj` in Xcode. Select the FilmShelf scheme, your Apple development team and an iPhone running iOS 17 or later. Build and run on the phone.
+You'll need a Mac with a recent version of Xcode that supports your iPhone's iOS version, an iPhone running iOS 17 or later, a data cable and an Apple Account. A free Apple Account works for personal testing. You can browse the library and create recipes without a camera, a Gemini key or a paid developer membership.
 
-For a local signing override, create `Local.xcconfig` beside `FilmShelf.xcconfig` with your own `DEVELOPMENT_TEAM` and a unique `PRODUCT_BUNDLE_IDENTIFIER`. Git ignores this file.
+### 1. Get the project
+
+Install [Xcode](https://developer.apple.com/xcode/), open it once and finish installing the iOS components. In Terminal, run
+
+```sh
+git clone https://github.com/tbiraj8/FilmShelf.git
+cd FilmShelf
+open FilmShelf.xcodeproj
+```
+
+Alternatively, choose **Code → Download ZIP** on GitHub, unzip it and open **FilmShelf.xcodeproj**. The separate `Package.swift` runs the model tests on a Mac. The Xcode project contains the iPhone app.
+
+### 2. Connect the phone
+
+1. In **Xcode → Settings → Apple Accounts** (called **Accounts** in some versions), sign in with your Apple Account.
+2. Connect your unlocked iPhone to the Mac. If asked, tap **Trust** on the phone and enter your passcode. Select the phone as the run destination beside the **FilmShelf** scheme.
+3. On the iPhone, open **Settings → Privacy & Security → Developer Mode**. Turn it on, restart and confirm when prompted. If the option is missing, start pairing with Xcode first. [Apple's Developer Mode guide](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) explains the security implications.
+
+### 3. Sign your copy and run it
+
+1. Click the blue **FilmShelf** project in the navigator. Under **Targets**, choose **FilmShelf → Signing & Capabilities**.
+2. Enable **Automatically manage signing**. Choose your team, usually **Your Name (Personal Team)**.
+3. Change **Bundle Identifier** to a unique value, such as `com.yourhandle.filmshelf`. Replace `yourhandle` with your own identifier. Keep this value for future installs.
+4. Confirm that your iPhone is the selected destination and press **⌘R**. Let Xcode finish preparing the phone, building and installing the app.
+5. When FilmShelf opens, try **My shelf → New recipe**. Give it a name, tap **Save** and reopen it. You can now disconnect your iPhone and launch FilmShelf from the Home Screen.
+
+**For contributors** — To keep signing changes out of the shared Xcode project, you can set both values locally before editing Signing & Capabilities. Run `cp -n Local.xcconfig.example Local.xcconfig` in the project folder. Replace both placeholders in `Local.xcconfig` with your unique bundle ID and Apple team ID. Git ignores that file. Keep your signing certificates and keys private.
+
+### Troubleshooting and updates
+
+| What you see | What to do |
+| --- | --- |
+| Xcode can't register the bundle ID | Use a more distinctive bundle ID and confirm your team is selected. |
+| The phone is unavailable | Unlock it, check the data cable and pairing, and install the Xcode version and iOS components required by the phone. |
+| The phone reports an untrusted developer | In **Settings → General → VPN & Device Management**, verify your own developer account and trust it if prompted. |
+| FilmShelf stops opening after a week | [Free Personal Team profiles expire after seven days](https://developer.apple.com/help/account/basics/about-your-developer-account/). Reconnect your phone and press **⌘R** again with the same account and bundle ID. |
+
+To update a Git clone, run `git pull --ff-only` from the project folder and build again. Preserve your local signing settings. Recipes live on the phone, so share a copy of anything important before deleting the app or switching bundle IDs.
 
 ## Quick start
 
@@ -31,6 +70,14 @@ API requests use Google’s [Interactions API](https://ai.google.dev/gemini-api/
 ## Format
 
 JSON is recommended. See [the prompt](FilmShelf/AI-Prompt.txt), [v1 schema](FilmShelf/Recipe.schema.json), [JSON example](FilmShelf/Example.json) and [CSV example](FilmShelf/Example.csv). Use one object or an array of 1–100. CSV uses the same keys and a header row. Quote any field containing a comma. Files are UTF-8 up to 1 MB. Only name is required. Omitted settings use FilmShelf starter values, which can replace existing values on the camera. Clear unwanted fields in the editor and check the final diff before sending. ISO, exposure compensation, image quality, aspect ratio and toning are manual notes. Recipes with alternative values or multiple exposures require review.
+
+## Automated checks and builds
+
+[GitHub Actions](https://github.com/tbiraj8/FilmShelf/actions/workflows/ci.yml) runs on pushes, pull requests and manual runs. It scans Git history for secrets, validates the recipe schema and examples, checks generated files, runs Swift tests and the iPhone simulator suite, and builds an unsigned iPhone release archive.
+
+Sign in to GitHub and open a run's **Artifacts** section to download the Xcode test results. Successful push and manual iOS jobs also provide **FilmShelf-simulator.zip** for seven days. Extract it to get `FilmShelf.app`. Start an iPhone in Simulator, then drag the app onto it. For a physical iPhone, [build and sign your own copy](#install-on-your-iphone).
+
+The unsigned archive checks the release build. TestFlight distribution remains disabled. See the [release checklist](TODO.md#testflight) for the remaining setup.
 
 ## Local checks
 

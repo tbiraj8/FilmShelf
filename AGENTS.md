@@ -14,3 +14,5 @@ Read [TODO.md](TODO.md) when planning the next feature. Keep the roadmap and REA
 Run `xcrun swift test` and the standalone Swift checks in README.md. For UI changes, use the FilmShelf scheme and Product → Test on an unlocked test device or simulator. Use the isolated Debug test library and generated images. Only relaunch tests should supply a fresh UUID in `FILMSHELF_TEST_RUN` alongside `-FilmShelfUITest`. Browser tests exercise the hosted article links and image downloads. They cannot drive SwiftUI.
 
 Keep signing overrides in the ignored Local.xcconfig. Keep personal keys, camera backups, device identifiers and test artifacts out of Git. Check the staged changes and scan for secrets before publishing.
+
+The shared workflow lives in .github/workflows/ci.yml. Keep PR jobs read-only and independent of Apple credentials. For format changes, regenerate templates with Tools/format.py, run Tests/validate_recipes.py with the workflow's jsonschema version, and review the generated diff. For workflow changes, run actionlint and verify the hosted run. Simulator builds are for testing. Release signing and TestFlight delivery are tracked in TODO.md.

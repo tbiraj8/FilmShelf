@@ -1,0 +1,111 @@
+name: FilmShelf CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: filmshelf-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Secrets and recipe formats
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan reachable Git history with Gitleaks
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o gitleaks.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum --check -
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks git --redact --no-banner --log-opts="--all HEAD" "$GITHUB_WORKSPACE"
+
+      - name: Validate JSON Schema, sample recipes and generated files
+        run: |
+          python3 -m venv "$RUNNER_TEMP/validator"
+          "$RUNNER_TEMP/validator/bin/pip" install --disable-pip-version-check 'jsonschema==4.25.1'
+          "$RUNNER_TEMP/validator/bin/python" Tests/validate_recipes.py
+          python3 Tools/format.py
+          git diff --exit-code -- FilmShelf/Recipe.schema.json FilmShelf/Example.json FilmShelf/Example.csv FilmShelf/AI-Prompt.txt
+
+  models:
+    name: Unit tests and simulated transfers
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xcrun swift test
+      - name: Check the catalog, templates and USB protocol
+        run: |
+          xcrun swiftc FilmShelf/{Recipe,Bank,Session,Format,Gemini}.swift Tests/Checks.swift -o "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks"
+
+  ios:
+    name: iPhone simulator and release build
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the shared scheme on an iPhone simulator
+        run: |
+          xcodebuild -version
+          xcodebuild test -project FilmShelf.xcodeproj -scheme FilmShelf -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=latest' \
+            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/FilmShelf.xcresult" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" -quiet
+
+      - name: Preserve the Xcode result bundle
+        if: always()
+        run: |
+          if [[ -d "$RUNNER_TEMP/FilmShelf.xcresult" ]]; then
+            ditto -c -k --keepParent "$RUNNER_TEMP/FilmShelf.xcresult" "$RUNNER_TEMP/FilmShelf-test-results.zip"
+          fi
+
+      - name: Save test results for diagnosis
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: ${{ runner.temp }}/FilmShelf-test-results.zip
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Verify an unsigned iPhone release archive
+        run: |
+          xcodebuild archive -project FilmShelf.xcodeproj -scheme FilmShelf -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/FilmShelf.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO -quiet
+          test -x "$RUNNER_TEMP/FilmShelf.xcarchive/Products/Applications/FilmShelf.app/FilmShelf"
+
+      - name: Package a release build for Simulator
+        if: github.event_name != 'pull_request'
+        run: |
+          xcodebuild build -project FilmShelf.xcodeproj -scheme FilmShelf -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/DerivedData" -quiet
+          ditto -c -k --keepParent "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator/FilmShelf.app" \
+            "$RUNNER_TEMP/FilmShelf-simulator.zip"
+
+      - name: Upload the Simulator app
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: ${{ runner.temp }}/FilmShelf-simulator.zip
+          if-no-files-found: error
+          retention-days: 7
