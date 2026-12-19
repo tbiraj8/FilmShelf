@@ -71,7 +71,7 @@ struct Plan {
     var manual=[String]()
     var issues=[String]()
     init(_ r:Recipe) {
-        let v=r.values.mapValues{$0.lowercased().replacingOccurrences(of:"−",with:"-").trimmingCharacters(in:.whitespacesAndNewlines)}
+        let v=r.values.mapValues{$0.lowercased().replacingOccurrences(of:"−",with:"-").replacingOccurrences(of:"–",with:"-").trimmingCharacters(in:.whitespacesAndNewlines)}
         if r.second != nil {issues.append("Multiple exposures require manual setup.")}
         var sim=v["Film Simulation"] ?? ""
         if ["classic neg","classic neg."].contains(sim) {sim="classic negative"}
@@ -115,12 +115,15 @@ struct Plan {
         }
         if let shift {
             let s=shift.replacingOccurrences(of:" ",with:"").replacingOccurrences(of:"red",with:"r").replacingOccurrences(of:"blue",with:"b")
-            let pattern=#"^(?:r([+-]?\d)[,&/]*b([+-]?\d)|([+-]?\d)r[,&/]*([+-]?\d)b)$"#
+            let pattern=#"^(?:r([+-]?[0-9])[,&/]*b([+-]?[0-9])|([+-]?[0-9])r[,&/]*([+-]?[0-9])b)$"#
             let match=try? NSRegularExpression(pattern:pattern).firstMatch(in:s,range:NSRange(s.startIndex...,in:s))
             if let m=match,writes[0xD199] != nil {
                 let idx=m.range(at:1).location==NSNotFound ? 3 : 1
                 for j in 0...1 {
-                    let n=Int((s as NSString).substring(with:m.range(at:idx+j)))!
+                    guard let n=Int((s as NSString).substring(with:m.range(at:idx+j))) else {
+                        issues.append("Check the red and blue shifts.")
+                        break
+                    }
                     writes[0xD19A+j] = .word(n)
                 }
             } else {issues.append("Select White Balance and use a shift such as R+2 B-4.")}

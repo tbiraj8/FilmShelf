@@ -10,6 +10,7 @@ struct Detail:View {
     @State private var sending=false
     var body:some View {
         let personal=lib.mine.recipes.contains{$0.id==recipe.id}
+        let issues=Plan(recipe).issues
         List {
             Section {
                 HStack(spacing:18) {
@@ -22,7 +23,13 @@ struct Detail:View {
                 if let photos=recipe.photos,!photos.isEmpty {
                     Gallery(recipe:recipe).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top:10,leading:0,bottom:12,trailing:0))
                 }
-                Button("Send to camera",systemImage:"camera"){sending=true}
+                if issues.isEmpty {
+                    Button("Send to camera",systemImage:"camera"){sending=true}
+                } else {
+                    DisclosureGroup("Review before sending · \(issues.count)") {
+                        ForEach(issues,id:\.self) { Text($0).font(.subheadline) }
+                    }
+                }
                 Button(personal ? "Edit recipe" : "Customize a copy",systemImage:"slider.horizontal.3") { lib.draft = personal ? recipe : recipe.copyForEditing() }
                 if let url=URL(string:recipe.source),url.scheme=="https" {
                     Button("Read article · \(url.host() ?? "source")",systemImage:"doc.richtext"){article=true}.sheet(isPresented:$article){Article(url:url).ignoresSafeArea()}
@@ -37,7 +44,13 @@ struct Detail:View {
             if let extra=recipe.second {fields(extra,title:"Second exposure")}
             if personal {Button("Delete recipe",role:.destructive){deleting=true}}
         }.scrollContentBackground(.hidden).background(paper).navigationTitle("Recipe").navigationBarTitleDisplayMode(.inline)
-        .toolbar { Star(id:recipe.id) }
+        .toolbar {
+            ToolbarItemGroup(placement:.topBarTrailing) {
+                ShareLink(item:recipe.shareText) { Image(systemName:"square.and.arrow.up") }
+                    .accessibilityLabel("Share recipe settings")
+                Star(id:recipe.id)
+            }
+        }
         .sheet(isPresented:$sending){SendView(recipe:recipe)}
         .confirmationDialog("Delete this recipe?",isPresented:$deleting,titleVisibility:.visible) {
             Button("Delete",role:.destructive){
@@ -71,11 +84,17 @@ struct Editor:View {
             Form {
                 Section {
                     TextField("Recipe name",text:$recipe.name)
+                        .accessibilityIdentifier("editor.name")
                     TextField("Notes, lighting or equipment",text:Binding(get:{recipe.notes ?? ""},set:{recipe.notes=$0}),axis:.vertical)
                     Button("Reset settings to starter values",systemImage:"arrow.counterclockwise"){reset=true}
                     if recipe.second != nil { Picker("Exposure",selection:$second){Text("First").tag(false);Text("Second").tag(true)}.pickerStyle(.segmented) }
                 } footer:{
                     Text("Starter values use Provia, DR100, Auto WB and neutral adjustments. Use the arrows to choose values. Include a film simulation to send. Setting dynamic range or tones requires D Range Priority Off.")
+                }
+                if !Plan(recipe).issues.isEmpty {
+                    Section("Review before USB transfer") {
+                        ForEach(Plan(recipe).issues,id:\.self) { Text($0).font(.subheadline) }
+                    }
                 }
                 Section("Film & light") { controls(Array(Recipe.fields.prefix(5))) }
                 Section("Texture & color") { controls(Array(Recipe.fields[5..<15])) }
@@ -107,6 +126,7 @@ struct Editor:View {
                 Text(key).frame(maxWidth:138,alignment:.leading)
                 TextField(key=="WB Shift" ? "R+2 B−4" : "—",text:value,axis:.vertical)
                     .multilineTextAlignment(.trailing).autocorrectionDisabled().foregroundStyle(accent).accessibilityLabel(key)
+                    .accessibilityIdentifier("editor.field.\(key)")
                 if !options.isEmpty {
                     Menu {
                         ForEach(options,id:\.self){ opt in Button(opt){value.wrappedValue=opt} }
@@ -135,6 +155,7 @@ struct ImportView:View {
             Form {
                 Section {
                     TextField("Paste JSON, CSV, recipe text or an HTTPS link",text:Binding(get:{input},set:{input=$0;batch=false;results=[];error=""}),axis:.vertical)
+                        .accessibilityIdentifier("import.input")
                         .lineLimit(4...10).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(working)
                     Button("Choose a file",systemImage:"folder"){picking=true}.disabled(working)
                     Button { job=Task { await read() } } label: {

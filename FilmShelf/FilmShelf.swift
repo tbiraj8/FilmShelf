@@ -18,12 +18,17 @@ let accent=adaptive(UIColor(red:0.73,green:0.235,blue:0.105,alpha:1),UIColor(red
     @Published var tab = 0
     let catalog: [Recipe]
     private let file = URL.documentsDirectory.appending(path:"FilmShelf.json")
+    #if DEBUG
+    private let temporaryLibrary = ProcessInfo.processInfo.arguments.contains("-FilmShelfUITest")
+    #else
+    private let temporaryLibrary = false
+    #endif
     init() {
         do {
             let data = try Data(contentsOf: Bundle.main.bundleURL.appending(path:"Catalog.json"))
             catalog = try JSONDecoder().decode([Recipe].self,from:data)
         } catch { catalog = []; problem = error.localizedDescription }
-        if FileManager.default.fileExists(atPath:file.path) {
+        if !temporaryLibrary && FileManager.default.fileExists(atPath:file.path) {
             do { mine=try JSONDecoder().decode(Personal.self, from:Data(contentsOf:file)) }
             catch { problem = "Couldn’t read your recipes. \(error.localizedDescription)"; locked = true }
         }
@@ -33,7 +38,11 @@ let accent=adaptive(UIColor(red:0.73,green:0.235,blue:0.105,alpha:1),UIColor(red
         guard !locked else { problem="Recipe file unavailable. Your original file has been preserved."; return false }
         var next=mine
         edit(&next)
-        do { try JSONEncoder().encode(next).write(to:file,options:.atomic); mine=next; return true }
+        do {
+            if !temporaryLibrary { try JSONEncoder().encode(next).write(to:file,options:.atomic) }
+            mine=next
+            return true
+        }
         catch { problem=error.localizedDescription; return false }
     }
     func star(_ id:String) {
@@ -53,6 +62,7 @@ let accent=adaptive(UIColor(red:0.73,green:0.235,blue:0.105,alpha:1),UIColor(red
             TabView(selection:$library.tab) {
                 Shelf(personal:false).tabItem{Label("Library",systemImage:"books.vertical")}.tag(0)
                 Shelf(personal:true).tabItem{Label("My shelf",systemImage:"bookmark")}.tag(1)
+                Studio().tabItem{Label("Gemini",systemImage:"sparkles")}.tag(3)
                 CameraView().tabItem{Label("Camera",systemImage:"camera")}.tag(2)
             }
             .sheet(item:$library.draft) { recipe in Editor(recipe:recipe) }
@@ -100,13 +110,31 @@ struct Shelf:View {
     @State private var query=""
     @State private var filter="All"
     @State private var path=[String]()
+    @State private var alphabetical=false
+    private var filtering: Bool { filter != "All" || family != "All" || !query.isEmpty }
+    private func resetFilters() {
+        filter="All"; family="All"; query=""
+    }
+    private func filtered(_ source:[Recipe]) -> [Recipe] {
+        let results = source.filter { r in
+            guard (family=="All" || r.family==family), r.matches(query) else { return false }
+            switch filter {
+            case "Favorites": return lib.mine.stars.contains(r.id)
+            case "Color": return !r.mono
+            case "B&W": return r.mono
+            case "Created": return r.group=="My recipe"
+            case "Imported": return r.group=="Imported"
+            case "Gemini": return r.group=="Gemini"
+            case "Needs review": return !Plan(r).issues.isEmpty
+            case "USB candidates": return Plan(r).issues.isEmpty
+            default: return true
+            }
+        }
+        return alphabetical ? results.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } : results
+    }
     var body: some View {
         let source = (personal ? lib.mine.recipes + lib.catalog.filter{lib.mine.stars.contains($0.id)} : lib.catalog)
-        let list = source.filter { r in
-            (family=="All" || r.family==family) &&
-            (query.isEmpty || (r.name+" "+r.simulation+" "+r.group).localizedCaseInsensitiveContains(query)) &&
-            (filter=="All" || (filter=="Favorites" && lib.mine.stars.contains(r.id)) || (filter=="Color" && !r.mono) || (filter=="B&W" && r.mono) || (filter=="Created" && r.group=="My recipe") || (filter=="Imported" && r.group=="Imported"))
-        }
+        let list = filtered(source)
         NavigationStack(path:$path) {
             ScrollView {
                 VStack(alignment:.leading,spacing:16) {
@@ -129,18 +157,20 @@ struct Shelf:View {
                     if personal { HStack { Button("New recipe",systemImage:"plus"){lib.draft=Recipe.starter()}.buttonStyle(.borderedProminent); Button("Import",systemImage:"doc.on.clipboard"){lib.importing=true}.buttonStyle(.bordered) } }
                     HStack {
                         Image(systemName:"magnifyingglass")
-                        TextField("Search recipes or simulations",text:$query).autocorrectionDisabled()
-                        if !query.isEmpty { Button {query=""} label:{Image(systemName:"xmark.circle.fill")} }
+                        TextField("Search recipes, settings or notes",text:$query).autocorrectionDisabled()
+                            .textInputAutocapitalization(.never).submitLabel(.search).accessibilityIdentifier("shelf.search")
+                        if !query.isEmpty { Button {query=""} label:{Image(systemName:"xmark.circle.fill")}.accessibilityLabel("Clear search") }
                     }.padding(13).background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:14))
                     ScrollView(.horizontal,showsIndicators:false) {
                         HStack {
-                            ForEach(personal ? ["All","Favorites","Created","Imported"] : ["All","Color","B&W","Favorites"],id:\.self) { label in
+                            ForEach((personal ? ["All","Favorites","Created","Imported","Gemini"] : ["All","Color","B&W","Favorites"]) + ["USB candidates","Needs review"],id:\.self) { label in
                                 Button(label){filter=label}.font(.subheadline.weight(.medium)).padding(.horizontal,15).padding(.vertical,9)
                                     .background(filter==label ? ink : ink.opacity(0.065),in:Capsule()).foregroundStyle(filter==label ? paper : ink)
                             }
                         }
                     }
                     if !source.isEmpty {
+                        HStack(spacing:16) {
                         Menu {
                             Button("All film simulations"){family="All"}
                             ForEach(Set(source.map(\.family)).sorted(),id:\.self){ f in
@@ -154,6 +184,20 @@ struct Shelf:View {
                                 Image(systemName:"chevron.down")
                             }.font(.subheadline.weight(.medium))
                         }
+                        Button { alphabetical.toggle() } label: {
+                            Label(alphabetical ? "A–Z" : "Sort",systemImage:"arrow.up.arrow.down")
+                                .font(.subheadline.weight(.medium))
+                        }.accessibilityLabel(alphabetical ? "Restore original order" : "Sort by name")
+                        }
+                    }
+                    if filtering {
+                        HStack {
+                            if filter=="USB candidates" {
+                                Text("Passed app checks. Camera verification pending.").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Clear filters"){resetFilters()}.font(.subheadline)
+                        }
                     }
                     HStack {
                         Text(personal ? "ON THIS IPHONE" : "FUJI X WEEKLY  /  X-TRANS IV")
@@ -161,7 +205,7 @@ struct Shelf:View {
                         Text("\(list.count)")
                     }.font(.system(.caption2,design:.monospaced,weight:.semibold)).tracking(1).foregroundStyle(.secondary).padding(.top,6)
                     if list.isEmpty {
-                        ContentUnavailableView(personal && query.isEmpty && filter=="All" ? "Your shelf is empty" : "No matches",systemImage:"bookmark",description:Text("Tap the heart on a recipe, or use + to create or import one."))
+                        ContentUnavailableView(personal && !filtering ? "Your shelf is empty" : "No matches",systemImage:"bookmark",description:Text(filtering ? "Change your search or clear the filters." : "Tap the heart on a recipe, or use + to create or import one."))
                         Button("Import a recipe"){ lib.importing=true }.frame(maxWidth:.infinity)
                     }
                     LazyVStack(spacing:0) {
@@ -177,7 +221,7 @@ struct Shelf:View {
                                         }
                                         Spacer(minLength:4)
                                     }.contentShape(Rectangle())
-                                }.buttonStyle(.plain)
+                                }.buttonStyle(.plain).accessibilityIdentifier("recipe.\(r.id)")
                                 Star(id:r.id)
                             }.padding(.vertical,13)
                             Divider()
@@ -193,7 +237,12 @@ struct Shelf:View {
             .navigationDestination(for:String.self) { id in
                 if let r = (lib.mine.recipes + lib.catalog).first(where:{$0.id==id}) { Detail(recipe:r) }
             }
-            .onChange(of:lib.mine.recipes.first?.id) { _,_ in if personal { filter="All"; query=""; family="All" } }
+            .onChange(of:lib.mine.recipes.first?.id) { _,_ in if personal { resetFilters() } }
+            .onChange(of:lib.tab) { _, tab in
+                if personal, tab==1, let id=lib.mine.recipes.first?.id, path.last != id {
+                    path=[]
+                }
+            }
         }
     }
 }

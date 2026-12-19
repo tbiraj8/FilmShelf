@@ -11,7 +11,24 @@ struct Recipe: Identifiable, Codable, Hashable {
     var photos: [String]?
     var family:String { simulation.components(separatedBy:" (").first!.components(separatedBy:"+").first! }
     var simulation: String { values["Film Simulation"] ?? "Unspecified" }
-    var mono: Bool { ["Acros", "Monochrome", "Sepia"].contains { simulation.hasPrefix($0) } }
+    var mono: Bool { ["acros", "monochrome", "sepia"].contains { simulation.lowercased().hasPrefix($0) } }
+    func matches(_ query: String) -> Bool {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        guard !terms.isEmpty else { return true }
+        let settings = values.map { "\($0.key) \($0.value)" }.joined(separator:" ")
+        let text = [name, group, settings, notes ?? ""].joined(separator:" ")
+        return terms.allSatisfy { text.localizedStandardContains(String($0)) }
+    }
+    var shareText: String {
+        func settings(_ data: [String:String]) -> [String] {
+            Self.fields.compactMap { key in data[key].map { "\(key): \($0)" } }
+        }
+        var lines = ["Name: \(name)"] + settings(values)
+        if let second { lines += ["", "Second exposure"] + settings(second) }
+        if let notes, !notes.isEmpty { lines.append("Notes: \(notes)") }
+        if !source.isEmpty { lines.append("Source: \(source)") }
+        return lines.joined(separator:"\n")
+    }
     static let fields = ["Film Simulation","Dynamic Range","D Range Priority","White Balance","WB Shift","Grain Effect","Color Chrome Effect","Color Chrome FX Blue","Highlight","Shadow","Color","Sharpness","Noise Reduction","Clarity","Toning","Image Quality","Aspect Ratio","ISO","Exposure Compensation"]
     static let simulations = ["Provia","Velvia","Astia","Classic Chrome","Reala Ace","PRO Neg. Hi","PRO Neg. Std","Classic Negative","Nostalgic Neg.","Eterna","Eterna Bleach Bypass","Acros","Acros+Y","Acros+R","Acros+G","Monochrome","Monochrome+Y","Monochrome+R","Monochrome+G","Sepia"]
     static func options(_ field: String) -> [String] {
@@ -64,10 +81,11 @@ enum RecipeImport {
             r = Recipe(source:source,group:"Imported")
             lastTitle = ""
         }
-        let names = aliases.merging(Dictionary(uniqueKeysWithValues:Recipe.fields.map{($0.lowercased(),$0)})){a,_ in a}
+        let names = aliases.merging(Dictionary(uniqueKeysWithValues:(Recipe.fields + ["Notes","Source"]).map{($0.lowercased(),$0)})){a,_ in a}
         let keys = names.keys.sorted{$0.count > $1.count}
         for item in plain(raw).components(separatedBy:.newlines) {
             let line = item.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn:"•*–-")))
+                .replacingOccurrences(of: #"[–−](?=[0-9])"#, with:"-", options:.regularExpression)
             guard !line.isEmpty, line.count < 155 else { continue }
             let lower = line.lowercased()
             var field: String?
@@ -89,6 +107,11 @@ enum RecipeImport {
             }
             if (field=="Film Simulation" && r.values[field] != nil) || (field=="Name" && !r.values.isEmpty) { finish() }
             if field=="Name" { r.name=value; continue }
+            if field=="Notes" { r.notes=value; continue }
+            if field=="Source" {
+                if source.isEmpty, let url=URL(string:value),url.scheme=="https",url.host() != nil { r.source=value }
+                continue
+            }
             if r.values.isEmpty && r.name.isEmpty && !lastTitle.isEmpty { r.name=lastTitle }
             r.values[field]=value
         }

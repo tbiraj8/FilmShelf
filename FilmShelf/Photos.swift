@@ -27,27 +27,47 @@ struct Gallery:View {
     @State private var full=false
     @State private var retry=UUID()
     var items:[String]{recipe.photos ?? []}
+    private var pager: some View {
+        TabView(selection:$index) {
+            ForEach(items.indices,id:\.self){i in
+                photo(items[i],fit:true).tag(i)
+                    .accessibilityLabel("Photo \(i+1) of \(items.count)")
+            }
+        }.tabViewStyle(.page(indexDisplayMode:.never))
+    }
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
-            Button {full=true} label:{
-                photo(items[index],fit:false)
-                    .frame(height:215).frame(maxWidth:.infinity).clipped()
-                    .overlay(alignment:.bottomTrailing) {
-                        Image(systemName:"arrow.up.left.and.arrow.down.right").padding(9).foregroundStyle(.white).background(.black.opacity(0.5),in:Circle()).padding(10)
+            pager
+                .frame(height:215)
+                .clipShape(RoundedRectangle(cornerRadius:14))
+                .overlay(alignment:.bottomTrailing) {
+                    Button { full=true } label: {
+                        Image(systemName:"arrow.up.left.and.arrow.down.right")
+                            .frame(width:44,height:44).foregroundStyle(.white)
+                            .background(.black.opacity(0.6),in:Circle())
                     }
-                    .clipShape(RoundedRectangle(cornerRadius:14))
-            }.buttonStyle(.plain).accessibilityLabel("Show full photo")
-            ScrollView(.horizontal,showsIndicators:false) {
-                LazyHStack(spacing:7) {
-                    ForEach(items.indices,id:\.self){i in
-                        Button {index=i;full=true} label:{
-                            photo(items[i],fit:false).frame(width:68,height:54).clipped().clipShape(RoundedRectangle(cornerRadius:6))
-                                .overlay(RoundedRectangle(cornerRadius:6).stroke(index==i ? accent:.clear,lineWidth:3))
-                        }.buttonStyle(.plain).accessibilityLabel("Photo \(i+1) of \(items.count)")
-                    }
-                }.frame(height:58)
+                    .buttonStyle(.plain).padding(8).accessibilityLabel("Expand photo")
+                    .accessibilityIdentifier("gallery.expand")
+                }
+            ScrollViewReader { reader in
+                ScrollView(.horizontal,showsIndicators:false) {
+                    LazyHStack(spacing:7) {
+                        ForEach(items.indices,id:\.self){i in
+                            Button { index=i } label:{
+                                photo(items[i],fit:false).frame(width:68,height:54).clipShape(RoundedRectangle(cornerRadius:6))
+                                    .overlay(RoundedRectangle(cornerRadius:6).strokeBorder(index==i ? accent:.clear,lineWidth:3))
+                            }.buttonStyle(.plain).accessibilityLabel("Preview photo \(i+1)")
+                                .accessibilityIdentifier("gallery.preview.\(i+1)")
+                                .accessibilityAddTraits(index==i ? .isSelected : [])
+                                .id(i)
+                        }
+                    }.frame(height:58)
+                }.onChange(of:index) { _,selected in
+                    withAnimation { reader.scrollTo(selected) }
+                }
             }
-            Text("Fuji X Weekly  ·  \(items.count) article photos").font(.caption).foregroundStyle(.secondary)
+            Text("Fuji X Weekly  ·  Photo \(index+1) of \(items.count)").font(.caption).foregroundStyle(.secondary)
+                .accessibilityIdentifier("gallery.position")
             if recipe.name=="Expired Eterna · PRO Neg. Std" {Text("These show the original Eterna version. The alternate has no separate samples.").font(.caption)}
         }.fullScreenCover(isPresented:$full) {
             ZStack {
@@ -58,11 +78,7 @@ struct Gallery:View {
                         Spacer()
                         Button("Done"){full=false}.padding(10)
                     }.padding(.horizontal)
-                    TabView(selection:$index) {
-                        ForEach(items.indices,id:\.self){i in
-                            photo(items[i],fit:true).tag(i)
-                        }
-                    }.tabViewStyle(.page(indexDisplayMode:.never))
+                    pager
                     HStack {
                         Button {index-=1} label:{Image(systemName:"chevron.left").padding()}.disabled(index==0)
                         Spacer()
@@ -81,7 +97,7 @@ struct Gallery:View {
                 if let image=phase.image {
                     image.resizable().aspectRatio(contentMode:fit ? .fit:.fill)
                 } else if phase.error != nil {
-                    if fit { Button("Photo unavailable · Retry"){retry=UUID()} }
+                    if fit { Button("Photo unavailable · Retry"){retry=UUID()}.buttonStyle(.borderless) }
                     else { Image(systemName:"photo").foregroundStyle(.secondary) }
                 } else {ProgressView()}
             }.id(retry).frame(width:proxy.size.width,height:proxy.size.height).background(.gray.opacity(0.12)).clipped()
